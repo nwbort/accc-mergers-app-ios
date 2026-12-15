@@ -72,8 +72,19 @@ shots() {
   xcrun simctl launch "$udid" "$BUNDLE" -follow MN-01068,WA-01087,MN-65005 >/dev/null
   log "launched"
   shot 01-dashboard 4
-  # TEMPORARY: only the industry page, to check its header.
+  open_url "mergersfyi://mergers"; shot 02-mergers 2
+  open_url "mergersfyi://mergers/MN-01068"; shot 03-merger 2
+  open_url "mergersfyi://following"; shot 04-following 2
   open_url "mergersfyi://industries/4110"; shot 05-industry 2
+  open_url "mergersfyi://parties/coles"; shot 06-party 2
+  open_url "mergersfyi://digest"; shot 07-digest 2
+  open_url "mergersfyi://search"; shot 08-search 2
+  open_url "mergersfyi://settings"; shot 09-settings 2
+  open_url "mergersfyi://mergers/MN-99999"; shot 10-not-on-register 2
+
+  xcrun simctl ui "$udid" appearance dark
+  open_url "mergersfyi://dashboard"; shot 11-dashboard-dark 2
+  open_url "mergersfyi://mergers/MN-65005"; shot 12-merger-dark 2
 
   xcrun simctl terminate "$udid" "$BUNDLE" || true
 }
