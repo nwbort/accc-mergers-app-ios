@@ -33,6 +33,11 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
 
+      # Booting takes a couple of minutes and the first launch after it more:
+      # start now, so the simulator has settled by the time the builds are done.
+      - name: Start a simulator
+        run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
+
       - name: Tools
         run: brew install xcodegen xcbeautify
 
@@ -84,7 +89,9 @@ jobs:
           retention-days: 3
 
       - name: Screenshots
-        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
+        run: |
+          cat "$RUNNER_TEMP/simulator-boot.log" || true
+          scripts/screenshots.sh shots build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
 
       - uses: actions/upload-artifact@v7
         if: always()
