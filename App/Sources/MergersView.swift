@@ -196,6 +196,7 @@ struct IndustryView: View {
             }
         }
         .refreshable { await model.repo.refreshDivision(code) }
+        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search these mergers")
         .task { await model.repo.refreshDivision(code) }
     }
 
@@ -204,15 +205,14 @@ struct IndustryView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 if !node.ancestors.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 4) {
-                            ForEach(node.ancestors) { a in
-                                NavigationLink(value: Route.industry(a.code)) {
-                                    Text(a.name).font(.caption.weight(.medium))
-                                }
-                                .buttonStyle(.borderless)
-                                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                    Flow(spacing: 4, lineSpacing: 2) {
+                        ForEach(node.ancestors) { a in
+                            NavigationLink(value: Route.industry(a.code)) {
+                                Text(a.name).font(.caption.weight(.medium)).lineLimit(1)
                             }
+                            .buttonStyle(.borderless)
+                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
                     }
                 }
@@ -248,14 +248,6 @@ struct IndustryView: View {
             }
         }
         let mergers = Search.mergers(node.mergers, query)
-        if node.mergers.count > 5 {
-            Section {
-                TextField("Search these mergers", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
-        }
         ForEach(IndustryPhase.groups(mergers), id: \.phase) { group in
             Section("\(group.phase.label) (\(group.mergers.count))") {
                 ForEach(group.mergers) { m in MergerLink(data: MergerRowData(m)) }
@@ -296,6 +288,7 @@ struct PartyView: View {
             }
         }
         .refreshable { await model.repo.refreshParty(id) }
+        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search these mergers")
         .task { await model.repo.refreshParty(id) }
     }
 
@@ -319,14 +312,6 @@ struct PartyView: View {
                 ("\(party.mergerCount)", "Mergers"), ("\(party.phase2Count)", "Phase 2 reviews"),
                 ("\(party.waiverCount)", "Waivers"), ("\(party.activeCount)", "Under assessment"),
             ])
-        }
-        if party.mergerCount > 5 {
-            Section {
-                TextField("Search these mergers", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            }
         }
         ForEach(party.mergers.byRole, id: \.label) { role in
             ForEach(IndustryPhase.groups(Search.mergers(role.mergers, query)), id: \.phase) { group in

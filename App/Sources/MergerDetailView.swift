@@ -17,8 +17,10 @@ struct MergerDetailView: View {
         Group {
             if let m = loaded.value {
                 MergerPage(m: m)
-            } else if let error = loaded.error, error.contains("404"), MergerIds.parse(id) == id {
+            } else if !loaded.loading, unlisted {
                 NotOnRegister(id: id)
+            } else if !loaded.loading, model.repo.list.value == nil, model.repo.list.loading {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List { LoadedContent(loaded: loaded, retry: { await model.repo.refreshDetail(id) }) { _ in EmptyView() } }
             }
@@ -26,7 +28,19 @@ struct MergerDetailView: View {
         .navigationTitle(loaded.value?.mergerName ?? id)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar(loaded.value) }
-        .task(id: id) { await model.repo.refreshDetail(id) }
+        .task(id: id) {
+            await model.repo.refreshDetail(id)
+            if model.repo.detail(id).value == nil, model.repo.list.value == nil { await model.repo.refreshList() }
+        }
+    }
+
+    /// Not a failure to load: a followed id still waiting, or a well-formed
+    /// one the register doesn't list (a link to it, say). The site answers a
+    /// missing file with its own page, not a 404, so the list decides.
+    private var unlisted: Bool {
+        if model.state.isAwaiting(id) { return true }
+        guard MergerIds.parse(id) == id, let register = model.repo.list.value else { return false }
+        return !register.contains { $0.mergerId == id }
     }
 
     @ToolbarContentBuilder
