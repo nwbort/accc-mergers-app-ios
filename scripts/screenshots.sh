@@ -48,26 +48,40 @@ shots() {
   log "installing"
   xcrun simctl install "$udid" "$app"
 
-  shot() { sleep "$2"; xcrun simctl io "$udid" screenshot --type=png "$out/$1.png" >/dev/null 2>&1; log "shot $1"; }
+  # Wait for the screen to settle rather than a fixed time: a spinner keeps
+  # changing, a loaded page doesn't. $2 is the least time to give it first.
+  shot() {
+    local prev="$out/.prev.png" cur="$out/.cur.png" tries=0
+    sleep "$2"
+    xcrun simctl io "$udid" screenshot --type=png "$prev" >/dev/null 2>&1
+    while :; do
+      sleep 1
+      xcrun simctl io "$udid" screenshot --type=png "$cur" >/dev/null 2>&1
+      if cmp -s "$prev" "$cur" || [ $((tries += 1)) -ge 25 ]; then break; fi
+      mv "$cur" "$prev"
+    done
+    mv "$cur" "$out/$1.png"; rm -f "$prev"
+    log "shot $1 (settled after $((tries + 1)) checks)"
+  }
   # Relaunch on each screen: simctl's openurl stops at "Open in mergers.fyi?".
   open_url() { xcrun simctl launch --terminate-running-process "$udid" "$BUNDLE" -open "$1" >/dev/null; }
 
   xcrun simctl launch "$udid" "$BUNDLE" -follow MN-01068,WA-01087,MN-65005 >/dev/null
   log "launched"
-  shot 01-dashboard 12
-  open_url "mergersfyi://mergers"; shot 02-mergers 5
-  open_url "mergersfyi://mergers/MN-01068"; shot 03-merger 5
-  open_url "mergersfyi://following"; shot 04-following 6
-  open_url "mergersfyi://industries/4110"; shot 05-industry 5
-  open_url "mergersfyi://parties/coles"; shot 06-party 5
-  open_url "mergersfyi://digest"; shot 07-digest 5
-  open_url "mergersfyi://search"; shot 08-search 3
-  open_url "mergersfyi://settings"; shot 09-settings 3
-  open_url "mergersfyi://mergers/MN-99999"; shot 10-not-on-register 5
+  shot 01-dashboard 4
+  open_url "mergersfyi://mergers"; shot 02-mergers 2
+  open_url "mergersfyi://mergers/MN-01068"; shot 03-merger 2
+  open_url "mergersfyi://following"; shot 04-following 2
+  open_url "mergersfyi://industries/4110"; shot 05-industry 2
+  open_url "mergersfyi://parties/coles"; shot 06-party 2
+  open_url "mergersfyi://digest"; shot 07-digest 2
+  open_url "mergersfyi://search"; shot 08-search 2
+  open_url "mergersfyi://settings"; shot 09-settings 2
+  open_url "mergersfyi://mergers/MN-99999"; shot 10-not-on-register 2
 
   xcrun simctl ui "$udid" appearance dark
-  open_url "mergersfyi://dashboard"; shot 11-dashboard-dark 5
-  open_url "mergersfyi://mergers/MN-65005"; shot 12-merger-dark 5
+  open_url "mergersfyi://dashboard"; shot 11-dashboard-dark 2
+  open_url "mergersfyi://mergers/MN-65005"; shot 12-merger-dark 2
 
   xcrun simctl terminate "$udid" "$BUNDLE" || true
 }

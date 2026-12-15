@@ -33,11 +33,6 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
 
-      # Booting takes a couple of minutes and the first launch after it more:
-      # start now, so the simulator has settled by the time the builds are done.
-      - name: Start a simulator
-        run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
-
       - name: Tools
         env:
           # Homebrew otherwise updates itself first, which can take minutes.
@@ -45,6 +40,12 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: brew install xcodegen xcbeautify
+
+      # Booting takes a couple of minutes and the first launch after it more:
+      # start now, so it has settled by the time the builds are done. After
+      # Homebrew, whose installs the boot's disk work slowed several-fold.
+      - name: Start a simulator
+        run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
 
       - name: Firebase config (optional)
         env:
