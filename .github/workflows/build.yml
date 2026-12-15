@@ -39,6 +39,11 @@ jobs:
         run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
 
       - name: Tools
+        env:
+          # Homebrew otherwise updates itself first, which can take minutes.
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
         run: brew install xcodegen xcbeautify
 
       - name: Firebase config (optional)
