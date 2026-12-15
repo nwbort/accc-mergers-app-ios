@@ -65,7 +65,11 @@ All of this needs the paid Apple Developer Program, and is inert until it's set 
   and save its `GoogleService-Info.plist` base64-encoded as the
   `GOOGLE_SERVICE_INFO_PLIST` secret. The site's `scripts/push/fcm.py` sends to
   the same topics as for Android.
-- **Universal links.** mergers.fyi's `/.well-known/apple-app-site-association`
-  names the app by team ID.
+- **Universal links.** mergers.fyi serves `/.well-known/apple-app-site-association`
+  (in the site's `frontend/public/.well-known/`), claiming the pages the app has
+  screens for. Its `appIDs` is empty until the team ID is known: add
+  `{team id}.fyi.mergers.app` there and links open in the app. The app's
+  `applinks:` entitlement is already in `project.yml`. A mergers.fyi link the
+  app has no screen for opens in Safari's sheet.
 - **TestFlight.** A signing step in the workflow, with the team's certificate
   and an App Store Connect API key as secrets.

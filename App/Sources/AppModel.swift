@@ -166,8 +166,13 @@ final class AppModel {
     }
 
     /// A mergers.fyi link, or the app's own scheme (widgets, notifications).
+    /// A web link the app has no screen for opens in Safari's sheet, as the
+    /// Android app hands it back to the browser (a sheet doesn't come back here).
     func handle(_ url: URL) {
-        guard let link = SiteLink.from(url) else { return }
+        guard let link = SiteLink.from(url) else {
+            if let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" { browse(url) }
+            return
+        }
         switch link {
         case let .merger(id): open(.merger(id))
         case let .industry(code): open(.industry(code))
