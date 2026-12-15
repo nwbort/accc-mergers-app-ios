@@ -89,39 +89,49 @@ private struct Hero: View {
         Button {
             model.openMergers(status: Status.underAssessment)
         } label: {
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Australian merger tracker")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.onBrandContainer.opacity(0.8))
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(stats.map { "\($0.byStatus[Status.underAssessment] ?? 0)" } ?? "–")
-                            .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
-                            .contentTransition(.numericText())
-                        Text("under assessment")
-                            .font(.title3.weight(.semibold))
-                    }
-                    .foregroundStyle(Color.onBrandContainer)
-                    if let stats {
-                        Text("\(stats.totalMergers) notified and \(stats.totalWaivers) waivers")
-                            .font(.footnote)
-                            .foregroundStyle(Color.onBrandContainer.opacity(0.8))
-                    }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Australian merger tracker")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.onBrandContainer.opacity(0.8))
+                // "38 under assessment" on one line; at large text sizes, the words under the number.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) { count; label }
+                    VStack(alignment: .leading, spacing: 0) { count; label }
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "hourglass.circle.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Color.onBrandContainer.opacity(0.18))
-                    .accessibilityHidden(true)
+                .foregroundStyle(Color.onBrandContainer)
+                if let stats {
+                    Text("\(stats.totalMergers) notified and \(stats.totalWaivers) waivers")
+                        .font(.footnote)
+                        .foregroundStyle(Color.onBrandContainer.opacity(0.8))
+                }
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Large and faint behind the words, as the Android hero has its outcome shape.
+            .background(alignment: .trailing) {
+                Image(systemName: "hourglass")
+                    .font(.system(size: 96, weight: .semibold))
+                    .foregroundStyle(Color.onBrandContainer.opacity(0.09))
+                    .offset(x: -12)
+                    .accessibilityHidden(true)
+            }
             .background(Color.brandContainer, in: .rect(cornerRadius: 22))
+            .clipShape(.rect(cornerRadius: 22))
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
         .listRowBackground(Color.clear)
         .accessibilityHint("Shows the mergers under assessment")
+    }
+
+    private var count: some View {
+        Text(stats.map { "\($0.byStatus[Status.underAssessment] ?? 0)" } ?? "–")
+            .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
+            .contentTransition(.numericText())
+    }
+
+    private var label: some View {
+        Text("under assessment").font(.title3.weight(.semibold)).lineLimit(1)
     }
 }
 
