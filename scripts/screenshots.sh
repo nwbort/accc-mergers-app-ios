@@ -27,7 +27,8 @@ xcrun simctl ui "$UDID" appearance light
 xcrun simctl install "$UDID" "$APP"
 
 shot() { sleep "${2:-6}"; xcrun simctl io "$UDID" screenshot --type=png "$OUT/$1.png"; echo "shot $1"; }
-open_url() { xcrun simctl openurl "$UDID" "$1"; }
+# Relaunch on each screen: simctl's openurl stops at "Open in mergers.fyi?".
+open_url() { xcrun simctl launch --terminate-running-process "$UDID" "$BUNDLE" -open "$1" >/dev/null; }
 
 xcrun simctl launch "$UDID" "$BUNDLE" -follow MN-01068,WA-01087,MN-65005
 shot 01-dashboard 20
@@ -37,12 +38,12 @@ open_url "mergersfyi://following"; shot 04-following 10
 open_url "mergersfyi://industries/4110"; shot 05-industry 8
 open_url "mergersfyi://parties/coles"; shot 06-party 8
 open_url "mergersfyi://digest"; shot 07-digest 8
-open_url "mergersfyi://search"; shot 08-search 4
-open_url "mergersfyi://settings"; shot 09-settings 4
+open_url "mergersfyi://search"; shot 08-search 5
+open_url "mergersfyi://settings"; shot 09-settings 5
 open_url "mergersfyi://mergers/MN-99999"; shot 10-not-on-register 6
 
 xcrun simctl ui "$UDID" appearance dark
-open_url "mergersfyi://dashboard"; shot 11-dashboard-dark 6
+open_url "mergersfyi://dashboard"; shot 11-dashboard-dark 8
 open_url "mergersfyi://mergers/MN-65005"; shot 12-merger-dark 8
 
 xcrun simctl terminate "$UDID" "$BUNDLE" || true

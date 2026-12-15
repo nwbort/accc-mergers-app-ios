@@ -46,11 +46,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    /// `-follow MN-01068,WA-01087`: start with these followed (for CI's screenshots).
+    /// For CI's screenshots: `-follow MN-01068,WA-01087` starts with these
+    /// followed, and `-open mergersfyi://mergers/MN-01068` opens a screen
+    /// (simctl's openurl asks "Open in mergers.fyi?" first, which nobody taps).
     private func seedFromLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-follow"), i + 1 < args.count else { return }
-        let ids = args[i + 1].split(separator: ",").map(String.init)
+        func value(_ flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        if let open = value("-open"), let url = URL(string: open) { model.handle(url) }
+        guard let follow = value("-follow") else { return }
+        let ids = follow.split(separator: ",").map(String.init)
         Task {
             for id in ids where !model.isFollowing(id) { await model.tracker.track(id) }
             await model.sync()

@@ -136,7 +136,8 @@ private struct DecisionTimes: View {
                 Text("Decision times · last \(window.days) days")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                HStack(spacing: 10) {
+                    .padding(.horizontal, 16)
+                HStack(alignment: .top, spacing: 10) {
                     DurationCard(title: "Waiver", d: window.waivers)
                     DurationCard(title: "Notification – phase 1", d: window.notifications)
                 }
@@ -180,7 +181,7 @@ private struct DurationCard: View {
         }
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
         .padding(12)
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
     }
 }
@@ -207,7 +208,7 @@ private struct DigestCard: View {
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
             .padding(12)
-            .background(.background.secondary, in: .rect(cornerRadius: 16))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
