@@ -1,0 +1,100 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    name: MergersKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test
+        run: swift test --package-path MergersKit
+
+  ios:
+    name: iOS app
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Tools
+        run: brew install xcodegen xcbeautify
+
+      - name: Firebase config (optional)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        if: env.GOOGLE_SERVICE_INFO_PLIST != ''
+        run: echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > App/GoogleService-Info.plist
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: MergersKit tests (macOS)
+        run: swift test --package-path MergersKit
+
+      - uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Mergers.xcodeproj -scheme Mergers -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build -clonedSourcePackagesDirPath .spm \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build-sim.log | xcbeautify --renderer github-actions
+
+      - name: Build for devices (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Mergers.xcodeproj -scheme Mergers -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build -clonedSourcePackagesDirPath .spm \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee build-device.log | xcbeautify --renderer github-actions
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/Mergers.app ipa/Payload/
+          (cd ipa && zip -qry ../mergers-fyi-unsigned.ipa Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mergers-fyi-unsigned-ipa
+          path: mergers-fyi-unsigned.ipa
+
+      - name: Screenshots
+        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: build-*.log
+          if-no-files-found: ignore

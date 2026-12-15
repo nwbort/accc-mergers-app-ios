@@ -55,6 +55,7 @@ public enum SiteLink: Sendable, Hashable {
             // mergersfyi://mergers/MN-01016: the host is the first segment.
             path = "/" + (comps.host ?? "") + comps.path
             switch path.trimmingSuffix("/") {
+            case "/dashboard": return .dashboard
             case "/following": return .following
             case "/search": return .search
             case "/settings": return .settings
