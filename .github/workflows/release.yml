@@ -145,8 +145,11 @@ jobs:
           for src in App/Mergers.entitlements Widgets/MergersWidgets.entitlements; do
             out="$RUNNER_TEMP/$(basename "$src")"
             cp "$src" "$out"
-            plutil -remove aps-environment "$out" 2>/dev/null || true
-            plutil -remove com.apple.developer.associated-domains "$out" 2>/dev/null || true
+            # Not plutil -remove: it reads dots in a key as a key path, so
+            # the associated-domains key was never found. PlistBuddy splits on ":".
+            for key in aps-environment com.apple.developer.associated-domains; do
+              /usr/libexec/PlistBuddy -c "Delete :$key" "$out" 2>/dev/null || true
+            done
             plutil -p "$out"
           done
           # Innermost first: frameworks, then extensions, then the app.
@@ -159,6 +162,13 @@ jobs:
           codesign --force --sign - --timestamp=none \
             --entitlements "$RUNNER_TEMP/Mergers.entitlements" "$app"
           codesign --verify --deep --strict "$app"
+          # A free Apple ID can use neither: fail rather than ship them.
+          for bin in "$app/Mergers" "$app"/PlugIns/*.appex/MergersWidgets; do
+            if codesign -d --entitlements - --xml "$bin" 2>/dev/null \
+                | grep -qE 'aps-environment|associated-domains'; then
+              echo "::error::$bin still carries push or associated domains"; exit 1
+            fi
+          done
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/
           (cd ipa && zip -qry ../mergers-fyi.ipa Payload)
