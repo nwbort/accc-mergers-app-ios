@@ -200,22 +200,34 @@ struct IndustryView: View {
         .task { await model.repo.refreshDivision(code) }
     }
 
+    /// "Retail Trade › Food Retailing › …", each step a link to its own page.
+    static func breadcrumb(_ ancestors: [IndustryRef]) -> AttributedString {
+        var out = AttributedString()
+        for (i, a) in ancestors.enumerated() {
+            if i > 0 {
+                var gap = AttributedString("  ›  ")
+                gap.foregroundColor = .secondary
+                out += gap
+            }
+            var step = AttributedString(a.name)
+            step.link = SiteLink.industry(a.code).appURL
+            out += step
+        }
+        return out
+    }
+
     @ViewBuilder
     private func content(_ node: IndustryNode) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 if !node.ancestors.isEmpty {
-                    Flow(spacing: 4, lineSpacing: 2) {
-                        ForEach(node.ancestors) { a in
-                            // A button, not a NavigationLink: in a list row a link adds its own chevron.
-                            Button { model.open(.industry(a.code)) } label: {
-                                Text(a.name).font(.caption.weight(.medium)).lineLimit(1)
-                            }
-                            .buttonStyle(.borderless)
-                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                    // One run of text with a link per step, so it wraps like a sentence.
+                    Text(Self.breadcrumb(node.ancestors))
+                        .font(.caption.weight(.medium))
+                        .environment(\.openURL, OpenURLAction { url in
+                            model.handle(url)
+                            return .handled
+                        })
                 }
                 Text(node.name).font(.title2.weight(.bold))
                 Text("ANZSIC \(node.levelLabel?.lowercased() ?? "code") \(node.code) · \(node.count) \(node.count == 1 ? "merger" : "mergers")")
