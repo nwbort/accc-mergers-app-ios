@@ -5,8 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run per commit: a push to a branch with a pull request open fires both
+# `push` and `pull_request`, so both share the branch's group and the second
+# cancels the first.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
