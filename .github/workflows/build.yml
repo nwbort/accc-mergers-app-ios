@@ -13,9 +13,9 @@ jobs:
   kit:
     name: MergersKit tests (Linux)
     runs-on: ubuntu-latest
-    container: swift:6.2
+    container: swift:6.4
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Test
         run: swift test --package-path MergersKit
 
@@ -24,7 +24,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Use the newest Xcode
         run: |
@@ -48,7 +48,7 @@ jobs:
       - name: MergersKit tests (macOS)
         run: swift test --package-path MergersKit
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .spm
           key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
@@ -77,7 +77,7 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Mergers.app ipa/Payload/
           (cd ipa && zip -qry ../mergers-fyi-unsigned.ipa Payload)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mergers-fyi-unsigned-ipa
           path: mergers-fyi-unsigned.ipa
@@ -85,14 +85,14 @@ jobs:
       - name: Screenshots
         run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: build-logs
