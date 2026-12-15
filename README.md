@@ -43,10 +43,12 @@ site costs a 304.
 
 GitHub Actions builds everything on every push (`.github/workflows/build.yml`):
 
-- `kit` runs MergersKit's tests on Linux.
-- `ios` runs them again on macOS, builds the app for the simulator and, unsigned,
-  for devices (artifact `mergers-fyi-unsigned-ipa`), then opens the simulator
-  build and screenshots each screen (artifact `screenshots`).
+- `kit` and `kit-macos` run MergersKit's tests on Linux and on macOS.
+- `ios` builds the app for the simulator and, unsigned, for devices (artifact
+  `mergers-fyi-unsigned-ipa`, kept 3 days), then opens the simulator build and
+  screenshots each screen (artifact `screenshots`, kept a day). The simulator
+  boots in the background while the app builds (`scripts/screenshots.sh boot`),
+  and each shot waits for its screen to stop changing.
 
 No Mac is needed. On one, `brew install xcodegen && xcodegen generate` and
 open `Mergers.xcodeproj`.
