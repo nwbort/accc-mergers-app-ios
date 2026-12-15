@@ -207,7 +207,8 @@ struct IndustryView: View {
                 if !node.ancestors.isEmpty {
                     Flow(spacing: 4, lineSpacing: 2) {
                         ForEach(node.ancestors) { a in
-                            NavigationLink(value: Route.industry(a.code)) {
+                            // A button, not a NavigationLink: in a list row a link adds its own chevron.
+                            Button { model.open(.industry(a.code)) } label: {
                                 Text(a.name).font(.caption.weight(.medium)).lineLimit(1)
                             }
                             .buttonStyle(.borderless)
