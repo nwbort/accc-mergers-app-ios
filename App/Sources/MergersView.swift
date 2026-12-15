@@ -218,7 +218,14 @@ struct IndustryView: View {
 
     @ViewBuilder
     private func content(_ node: IndustryNode) -> some View {
+        // The title block is the section's header, not its first row: a first
+        // row's rounded corners clip whatever is drawn in their curve.
         Section {
+            StatGrid(stats: [
+                ("\(node.count)", "Total reviews"), ("\(node.phase2Count)", "Phase 2 reviews"),
+                ("\(node.waiverCount)", "Waivers"), ("\(node.activeCount)", "Under assessment"),
+            ])
+        } header: {
             VStack(alignment: .leading, spacing: 6) {
                 if !node.ancestors.isEmpty {
                     // One run of text with a link per step, so it wraps like a sentence.
@@ -234,12 +241,9 @@ struct IndustryView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
-            StatGrid(stats: [
-                ("\(node.count)", "Total reviews"), ("\(node.phase2Count)", "Phase 2 reviews"),
-                ("\(node.waiverCount)", "Waivers"), ("\(node.activeCount)", "Under assessment"),
-            ])
+            .foregroundStyle(.primary)
+            .textCase(nil)
+            .padding(.bottom, 4)
         }
         if !node.children.isEmpty {
             Section("Sub-industries") {
@@ -307,7 +311,13 @@ struct PartyView: View {
 
     @ViewBuilder
     private func content(_ party: PartyRecord) -> some View {
+        // In the header, as on an industry's page: a first row's corners clip.
         Section {
+            StatGrid(stats: [
+                ("\(party.mergerCount)", "Mergers"), ("\(party.phase2Count)", "Phase 2 reviews"),
+                ("\(party.waiverCount)", "Waivers"), ("\(party.activeCount)", "Under assessment"),
+            ])
+        } header: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(party.canonicalName).font(.title2.weight(.bold))
                 Text("\(party.mergerCount) \(party.mergerCount == 1 ? "merger" : "mergers")")
@@ -319,12 +329,9 @@ struct PartyView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
-            StatGrid(stats: [
-                ("\(party.mergerCount)", "Mergers"), ("\(party.phase2Count)", "Phase 2 reviews"),
-                ("\(party.waiverCount)", "Waivers"), ("\(party.activeCount)", "Under assessment"),
-            ])
+            .foregroundStyle(.primary)
+            .textCase(nil)
+            .padding(.bottom, 4)
         }
         ForEach(party.mergers.byRole, id: \.label) { role in
             ForEach(IndustryPhase.groups(Search.mergers(role.mergers, query)), id: \.phase) { group in
