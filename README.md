@@ -53,14 +53,32 @@ GitHub Actions builds everything on every push (`.github/workflows/build.yml`):
 No Mac is needed. On one, `brew install xcodegen && xcodegen generate` and
 open `Mergers.xcodeproj`.
 
+## Releases and AltStore
+
+Every pull request merged into main that changes the app (`App/`, `Widgets/`,
+`Shared/`, `MergersKit/Sources/`, the package manifest or `project.yml`), and any manual run of
+`.github/workflows/release.yml`, publishes a GitHub release with the app
+signed ad hoc (`mergers-fyi.ipa`) and its AltStore description
+(`altstore-version.json`, from `scripts/release_metadata.py`). mergers.fyi
+lists those releases as an AltStore source at
+**https://mergers.fyi/altstore.json**: the site's pipeline reads this repo's
+releases a few times a day and rewrites the source when a new one appears.
+Add that URL in AltStore Classic (Sources, +) to install and update the app.
+
+- **Versions.** The version is `MARKETING_VERSION` in `project.yml`, bumped by
+  hand; the build number is the commit count on main, so each release is a
+  new build AltStore offers as an update. Tags are `v{version}-build.{build}`.
+- **Hiding a release.** Mark it a pre-release, or delete it, and it drops out
+  of the source on the site's next run.
+- **What a sideloaded copy can't do.** With a free Apple ID it expires after
+  7 days unless AltStore refreshes it, and has no push or universal links
+  (the release build leaves both entitlements out). The widgets' app group is
+  kept, and the background check works.
+
 ## Signing, TestFlight and push
 
 All of this needs the paid Apple Developer Program, and is inert until it's set up:
 
-- **Running on an iPhone.** The unsigned IPA can be re-signed and installed
-  with a free Apple ID through a sideloading tool (AltStore, Sideloadly); it
-  expires after 7 days, and push, the app group the widgets share and
-  universal links don't work in that build.
 - **Push.** Add an APNs key to the Firebase project, add the iOS app to it,
   and save its `GoogleService-Info.plist` base64-encoded as the
   `GOOGLE_SERVICE_INFO_PLIST` secret. The site's `scripts/push/fcm.py` sends to

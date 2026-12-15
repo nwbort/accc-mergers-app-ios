@@ -1,0 +1,216 @@
+name: Release
+
+# A GitHub release of the sideloadable IPA for every pull request merged into
+# main that changes the app (the paths below), or by hand. mergers.fyi serves the AltStore source that lists these
+# releases (https://mergers.fyi/altstore.json): the site's pipeline reads this
+# repo's releases a few times a day and rewrites the source when one appears
+# (scripts/generate/altstore_source.py there), so nothing here touches the site.
+#
+# Each release carries two assets, under fixed names the site looks for:
+#   mergers-fyi.ipa        the app, signed ad hoc (AltStore re-signs it)
+#   altstore-version.json  its versions entry for the source (scripts/release_metadata.py)
+#
+# Versions: CFBundleShortVersionString is MARKETING_VERSION from project.yml,
+# bumped by hand; CFBundleVersion is the number of commits on main, so every
+# release has a new, increasing build number, which is what AltStore compares
+# to offer an update. The tag is v{version}-build.{build}. Mark a release as a
+# pre-release, or delete it, to take it out of the source.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+    # Only a PR that changes what ships makes a release: one touching only the
+    # README, CI or tests would reach AltStore as an update with nothing new.
+    # A change to this workflow or release_metadata.py isn't on the list
+    # either; run it by hand to release one.
+    paths:
+      - "App/**"
+      - "Widgets/**"
+      - "Shared/**"
+      - "MergersKit/Sources/**"
+      - "MergersKit/Package.swift"
+      - "MergersKit/Package.resolved"
+      - "project.yml"
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new (defaults to the latest commit's subject)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.merged == true) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge's own commit, not the PR's head: what's now on main.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          # The build number is the commit count, which needs the history.
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"?([^"]+)"?[[:space:]]*$/\1/p' project.yml | head -1)
+          build=$(git rev-list --count HEAD)
+          tag="v${version}-build.${build}"
+          if [ -z "$version" ]; then echo "::error::No MARKETING_VERSION in project.yml"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --silent 2>/dev/null; then
+            echo "::notice::$tag is already released; nothing to do"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Use the newest Xcode
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      # As in build.yml.
+      - name: Tools
+        if: steps.version.outputs.exists != 'true'
+        env:
+          XCODEGEN_VERSION: "2.49.0"
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          command -v xcbeautify || brew install xcbeautify
+
+      - name: Firebase config (optional)
+        if: steps.version.outputs.exists != 'true' && env.GOOGLE_SERVICE_INFO_PLIST != ''
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > App/GoogleService-Info.plist
+
+      - name: Generate the Xcode project
+        if: steps.version.outputs.exists != 'true'
+        run: xcodegen generate
+
+      - uses: actions/cache@v6
+        if: steps.version.outputs.exists != 'true'
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build for devices
+        if: steps.version.outputs.exists != 'true'
+        env:
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Mergers.xcodeproj -scheme Mergers -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build -clonedSourcePackagesDirPath .spm \
+            CURRENT_PROJECT_VERSION="$BUILD" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee build-device.log | xcbeautify --renderer github-actions
+
+      # An unsigned build carries no entitlements at all, and AltStore takes
+      # an app's entitlements from its signature: without this the widgets'
+      # app group would be dropped when AltStore re-signs it. Signed ad hoc
+      # with the project's entitlements, less the two a free Apple ID can't
+      # have (push, and the universal links, which need a team ID in the
+      # site's apple-app-site-association anyway): listing them would only
+      # promise what the sideloaded app can't do.
+      - name: Sign ad hoc
+        if: steps.version.outputs.exists != 'true'
+        run: |
+          set -euo pipefail
+          app=build/Build/Products/Release-iphoneos/Mergers.app
+          for src in App/Mergers.entitlements Widgets/MergersWidgets.entitlements; do
+            out="$RUNNER_TEMP/$(basename "$src")"
+            cp "$src" "$out"
+            plutil -remove aps-environment "$out" 2>/dev/null || true
+            plutil -remove com.apple.developer.associated-domains "$out" 2>/dev/null || true
+            plutil -p "$out"
+          done
+          # Innermost first: frameworks, then extensions, then the app.
+          find "$app" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 \
+            | xargs -0 -I{} codesign --force --sign - --timestamp=none {}
+          for ext in "$app"/PlugIns/*.appex; do
+            codesign --force --sign - --timestamp=none \
+              --entitlements "$RUNNER_TEMP/MergersWidgets.entitlements" "$ext"
+          done
+          codesign --force --sign - --timestamp=none \
+            --entitlements "$RUNNER_TEMP/Mergers.entitlements" "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir -p ipa/Payload
+          cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../mergers-fyi.ipa Payload)
+
+      - name: Release notes
+        if: steps.version.outputs.exists != 'true'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          if [ -n "${PR_TITLE:-}" ]; then
+            printf '%s (#%s)\n' "$PR_TITLE" "$PR_NUMBER" > notes.txt
+          elif [ -n "${INPUT_NOTES:-}" ]; then
+            printf '%s\n' "$INPUT_NOTES" > notes.txt
+          else
+            git log -1 --format=%s > notes.txt
+          fi
+          cat notes.txt
+
+      - name: Describe the release for AltStore
+        if: steps.version.outputs.exists != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          python3 scripts/release_metadata.py mergers-fyi.ipa notes.txt > altstore-version.json
+          cat altstore-version.json
+          # The source is keyed on these, so a mismatch is a broken release.
+          python3 - <<'EOF'
+          import json, os
+          meta = json.load(open("altstore-version.json"))
+          assert meta["version"] == os.environ["VERSION"], meta["version"]
+          assert meta["buildVersion"] == os.environ["BUILD"], meta["buildVersion"]
+          EOF
+
+      - name: Publish the release
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+        run: |
+          gh release create "$TAG" mergers-fyi.ipa altstore-version.json \
+            --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "$VERSION ($BUILD)" --notes-file notes.txt --latest
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-logs
+          path: build-*.log
+          if-no-files-found: ignore
