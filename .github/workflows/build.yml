@@ -81,6 +81,7 @@ jobs:
         with:
           name: mergers-fyi-unsigned-ipa
           path: mergers-fyi-unsigned.ipa
+          retention-days: 3
 
       - name: Screenshots
         run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
@@ -91,6 +92,7 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+          retention-days: 1
 
       - uses: actions/upload-artifact@v7
         if: failure()
