@@ -1,0 +1,12 @@
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+!MergersKit/.swiftpm/xcode/package.xcworkspace
+DerivedData/
+build/
+*.ipa
+.DS_Store
+xcuserdata/
+# Firebase config: added from a secret in CI, or locally by hand.
+App/GoogleService-Info.plist
