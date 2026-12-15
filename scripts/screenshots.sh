@@ -57,7 +57,10 @@ shots() {
     while :; do
       sleep 1
       xcrun simctl io "$udid" screenshot --type=png "$cur" >/dev/null 2>&1
-      if cmp -s "$prev" "$cur" || [ $((tries += 1)) -ge 25 ]; then break; fi
+      # The launch screen holds still too, but it's a flat colour under the
+      # status bar (about 77 KB as a PNG); the barest drawn screen, search, is
+      # 170 KB. Only a drawn one counts as settled.
+      if { cmp -s "$prev" "$cur" && [ "$(stat -f%z "$cur")" -gt 120000 ]; } || [ $((tries += 1)) -ge 25 ]; then break; fi
       mv "$cur" "$prev"
     done
     mv "$cur" "$out/$1.png"; rm -f "$prev"
