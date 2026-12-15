@@ -1,7 +1,7 @@
 name: Release
 
 # A GitHub release of the sideloadable IPA for every pull request merged into
-# main, or by hand. mergers.fyi serves the AltStore source that lists these
+# main that changes the app (the paths below), or by hand. mergers.fyi serves the AltStore source that lists these
 # releases (https://mergers.fyi/altstore.json): the site's pipeline reads this
 # repo's releases a few times a day and rewrites the source when one appears
 # (scripts/generate/altstore_source.py there), so nothing here touches the site.
@@ -20,6 +20,18 @@ on:
   pull_request:
     types: [closed]
     branches: [main]
+    # Only a PR that changes what ships makes a release: one touching only the
+    # README, CI or tests would reach AltStore as an update with nothing new.
+    # A change to this workflow or release_metadata.py isn't on the list
+    # either; run it by hand to release one.
+    paths:
+      - "App/**"
+      - "Widgets/**"
+      - "Shared/**"
+      - "MergersKit/Sources/**"
+      - "MergersKit/Package.swift"
+      - "MergersKit/Package.resolved"
+      - "project.yml"
   workflow_dispatch:
     inputs:
       notes:

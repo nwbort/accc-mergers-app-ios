@@ -55,7 +55,8 @@ open `Mergers.xcodeproj`.
 
 ## Releases and AltStore
 
-Every pull request merged into main, and any manual run of
+Every pull request merged into main that changes the app (`App/`, `Widgets/`,
+`Shared/`, `MergersKit/Sources/`, the package manifest or `project.yml`), and any manual run of
 `.github/workflows/release.yml`, publishes a GitHub release with the app
 signed ad hoc (`mergers-fyi.ipa`) and its AltStore description
 (`altstore-version.json`, from `scripts/release_metadata.py`). mergers.fyi
