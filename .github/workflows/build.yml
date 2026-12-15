@@ -1,0 +1,135 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# One run per commit: a push to a branch with a pull request open fires both
+# `push` and `pull_request`, so both share the branch's group and the second
+# cancels the first.
+concurrency:
+  group: build-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  kit:
+    name: MergersKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: swift test --package-path MergersKit
+
+  # Its own job, beside the app's, so the build doesn't wait for it: the
+  # same tests as on Linux, on Apple's Foundation, which the app runs on.
+  kit-macos:
+    name: MergersKit tests (macOS)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+      - name: Test
+        run: swift test --package-path MergersKit
+
+  ios:
+    name: iOS app
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      # XcodeGen's own release, pinned and checked, rather than Homebrew, which
+      # took minutes to start and fetch it. xcbeautify comes with the image.
+      - name: Tools
+        env:
+          XCODEGEN_VERSION: "2.49.0"
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          command -v xcbeautify || brew install xcbeautify
+
+      # Booting takes a couple of minutes and the first launch after it more:
+      # start now, so it has settled by the time the builds are done. After
+      # the tools, whose download the boot's disk work slowed several-fold.
+      - name: Start a simulator
+        run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
+
+      - name: Firebase config (optional)
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        if: env.GOOGLE_SERVICE_INFO_PLIST != ''
+        run: echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > App/GoogleService-Info.plist
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - uses: actions/cache@v6
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Mergers.xcodeproj -scheme Mergers -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build -clonedSourcePackagesDirPath .spm \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build-sim.log | xcbeautify --renderer github-actions
+
+      - name: Build for devices (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Mergers.xcodeproj -scheme Mergers -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build -clonedSourcePackagesDirPath .spm \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee build-device.log | xcbeautify --renderer github-actions
+          mkdir -p ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/Mergers.app ipa/Payload/
+          (cd ipa && zip -qry ../mergers-fyi-unsigned.ipa Payload)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mergers-fyi-unsigned-ipa
+          path: mergers-fyi-unsigned.ipa
+          retention-days: 3
+
+      - name: Screenshots
+        run: |
+          cat "$RUNNER_TEMP/simulator-boot.log" || true
+          scripts/screenshots.sh shots build/Build/Products/Debug-iphonesimulator/Mergers.app screenshots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-logs
+          path: build-*.log
+          if-no-files-found: ignore
