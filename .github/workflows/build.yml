@@ -33,17 +33,23 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
 
+      # XcodeGen's own release, pinned and checked, rather than Homebrew, which
+      # took minutes to start and fetch it. xcbeautify comes with the image.
       - name: Tools
         env:
-          # Homebrew otherwise updates itself first, which can take minutes.
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-        run: brew install xcodegen xcbeautify
+          XCODEGEN_VERSION: "2.49.0"
+          XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          command -v xcbeautify || brew install xcbeautify
 
       # Booting takes a couple of minutes and the first launch after it more:
       # start now, so it has settled by the time the builds are done. After
-      # Homebrew, whose installs the boot's disk work slowed several-fold.
+      # the tools, whose download the boot's disk work slowed several-fold.
       - name: Start a simulator
         run: nohup scripts/screenshots.sh boot > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
 
