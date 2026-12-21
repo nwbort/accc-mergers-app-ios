@@ -203,24 +203,24 @@ struct StatsEntry: TimelineEntry {
     var followedCount: Int
 }
 
-struct StatsProvider: TimelineProvider {
+struct StatsWidgetIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Register status"
+    static let description = IntentDescription("How many mergers are under assessment and recent Phase 1 decision times.")
+}
+
+struct StatsProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> StatsEntry {
         StatsEntry(date: .now, activeCount: 38, totalMergers: 210, totalWaivers: 45, phase1Median: 18, followedCount: 0)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (StatsEntry) -> Void) {
-        if context.isPreview {
-            completion(placeholder(in: context))
-            return
-        }
-        Task { completion(await load(network: false)) }
+    func snapshot(for configuration: StatsWidgetIntent, in context: Context) async -> StatsEntry {
+        if context.isPreview { return placeholder(in: context) }
+        return await load(network: false)
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<StatsEntry>) -> Void) {
-        Task {
-            let entry = await load(network: true)
-            completion(Timeline(entries: [entry], policy: .after(Date(timeIntervalSinceNow: 3600))))
-        }
+    func timeline(for configuration: StatsWidgetIntent, in context: Context) async -> Timeline<StatsEntry> {
+        let entry = await load(network: true)
+        return Timeline(entries: [entry], policy: .after(Date(timeIntervalSinceNow: 3600)))
     }
 
     private func load(network: Bool) async -> StatsEntry {
@@ -244,7 +244,7 @@ struct StatsProvider: TimelineProvider {
 
 struct StatsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "stats", provider: StatsProvider()) { entry in
+        AppIntentConfiguration(kind: "stats", intent: StatsWidgetIntent.self, provider: StatsProvider()) { entry in
             StatsWidgetView(entry: entry)
                 .containerBackground(for: .widget) { Color.brandContainer }
         }

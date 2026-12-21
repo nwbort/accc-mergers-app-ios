@@ -434,12 +434,12 @@ struct MergerEntityQuery: EntityStringQuery, EntityPropertyQuery {
                 EqualToComparator { .isFollowing($0) }
             }
             Property(\MergerEntity.$notifiedDate) {
-                LessThanComparator { date in date.map { .notifiedBefore($0) } ?? .notifiedBefore(.distantPast) }
-                GreaterThanComparator { date in date.map { .notifiedAfter($0) } ?? .notifiedAfter(.distantFuture) }
+                LessThanComparator { .notifiedBefore($0) }
+                GreaterThanComparator { .notifiedAfter($0) }
             }
             Property(\MergerEntity.$determinationDueDate) {
-                LessThanComparator { date in date.map { .dueBefore($0) } ?? .dueBefore(.distantPast) }
-                GreaterThanComparator { date in date.map { .dueAfter($0) } ?? .dueAfter(.distantFuture) }
+                LessThanComparator { .dueBefore($0) }
+                GreaterThanComparator { .dueAfter($0) }
             }
         }
     }
