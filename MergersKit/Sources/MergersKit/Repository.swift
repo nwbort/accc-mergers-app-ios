@@ -204,6 +204,60 @@ public final class Repository {
         return v.mergers
     }
 
+    /// Returns the in-memory or cached merger list immediately when available, otherwise fetches it.
+    public func cachedOrFetchList() async -> [MergerSummary] {
+        if let v = list.value, !v.isEmpty { return v }
+        if let data = await source.cached("mergers/list.json"), let v = try? await Self.parse(MergerList.self, data) {
+            list = Loaded(value: v.mergers)
+            return v.mergers
+        }
+        return await fetchList() ?? []
+    }
+
+    public func fetchIndustries() async -> IndustryIndex? {
+        guard let data = try? await source.fetch("industries.json"), let v = try? await Self.parse(IndustryIndex.self, data) else { return nil }
+        industries = Loaded(value: v)
+        return v
+    }
+
+    /// Returns the in-memory or cached industry index immediately when available, otherwise fetches it.
+    public func cachedOrFetchIndustries() async -> IndustryIndex? {
+        if let v = industries.value { return v }
+        if let data = await source.cached("industries.json"), let v = try? await Self.parse(IndustryIndex.self, data) {
+            industries = Loaded(value: v)
+            return v
+        }
+        return await fetchIndustries()
+    }
+
+    public func fetchStats() async -> Stats? {
+        guard let data = try? await source.fetch("stats.json"), let v = try? await Self.parse(Stats.self, data) else { return nil }
+        stats = Loaded(value: v)
+        return v
+    }
+
+    public func fetchCurrentStatus() async -> StatusWindow? {
+        guard let data = try? await source.fetch("analysis.json"),
+              let analysis = try? await Self.parse(Analysis.self, data)
+        else { return nil }
+        let windows = analysis.currentStatus?.windows ?? []
+        guard let w = windows.first(where: { $0.days == 30 }) ?? windows.first else { return nil }
+        currentStatus = Loaded(value: w)
+        return w
+    }
+
+    public func fetchDigest() async -> Digest? {
+        guard let data = try? await source.fetch("digest.json"), let v = try? await Self.parse(Digest.self, data) else { return nil }
+        digest = Loaded(value: v)
+        return v
+    }
+
+    public func fetchRecent() async -> [RecentEvent]? {
+        guard let data = try? await source.fetch("recent-events.json"), let v = try? await Self.parse(RecentEvents.self, data) else { return nil }
+        recent = Loaded(value: v.events)
+        return v.events
+    }
+
     public func fetchPhase2Current() async -> [String]? {
         guard let data = try? await source.fetch("phase2.json"), let v = try? await Self.parse(Phase2Feed.self, data) else { return nil }
         return v.current

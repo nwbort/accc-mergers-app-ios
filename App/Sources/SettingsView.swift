@@ -1,3 +1,4 @@
+import AppIntents
 import MergersKit
 import SwiftUI
 import UIKit
@@ -30,6 +31,17 @@ struct SettingsView: View {
                 Text("Notifications")
             } footer: {
                 Text(BackgroundCheck.scheduleText)
+            }
+
+            Section {
+                SiriTipView(intent: GetWeeklyDigestIntent())
+                    .siriTipViewStyle(.automatic)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                ShortcutsLink()
+            } header: {
+                Text("Siri & Shortcuts")
+            } footer: {
+                Text("Ask Siri to catch you up, check a merger’s status, list upcoming dates, or search mergers.fyi — and build automations or Action Button shortcuts in the Shortcuts app.")
             }
 
             Section("Appearance") {

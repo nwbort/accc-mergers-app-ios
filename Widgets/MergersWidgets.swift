@@ -7,27 +7,15 @@ import WidgetKit
 struct MergersWidgetBundle: WidgetBundle {
     var body: some Widget {
         UpcomingWidget()
+        StatsWidget()
         SearchWidget()
+        SearchControlWidget()
+        DigestControlWidget()
+        FollowingControlWidget()
     }
 }
 
 // MARK: - Coming up
-
-/// The kinds of date a Coming up widget can leave out.
-enum DateKind: String, AppEnum {
-    case determination, consultation, concerns, publicBenefit, hearing
-
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Kind of date"
-    static let caseDisplayRepresentations: [DateKind: DisplayRepresentation] = [
-        .determination: "Determinations due",
-        .consultation: "Consultation responses due",
-        .concerns: "Notices of competition concerns",
-        .publicBenefit: "Public benefit assessments",
-        .hearing: "Tribunal and court hearings",
-    ]
-
-    var kind: EventKind { EventKind(rawValue: rawValue) ?? .other }
-}
 
 struct UpcomingIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Coming up"
@@ -203,3 +191,171 @@ struct SearchWidgetView: View {
         .accessibilityLabel("Search mergers")
     }
 }
+
+// MARK: - Register stats (Home Screen & Lock Screen)
+
+struct StatsEntry: TimelineEntry {
+    var date: Date
+    var activeCount: Int?
+    var totalMergers: Int?
+    var totalWaivers: Int?
+    var phase1Median: Double?
+    var followedCount: Int
+}
+
+struct StatsProvider: TimelineProvider {
+    func placeholder(in context: Context) -> StatsEntry {
+        StatsEntry(date: .now, activeCount: 38, totalMergers: 210, totalWaivers: 45, phase1Median: 18, followedCount: 0)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (StatsEntry) -> Void) {
+        if context.isPreview {
+            completion(placeholder(in: context))
+            return
+        }
+        Task { completion(await load(network: false)) }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<StatsEntry>) -> Void) {
+        Task {
+            let entry = await load(network: true)
+            completion(Timeline(entries: [entry], policy: .after(Date(timeIntervalSinceNow: 3600))))
+        }
+    }
+
+    private func load(network: Bool) async -> StatsEntry {
+        let source = SharedContainer.dataSource()
+        let statsData: Data? = if network { try? await source.fetch("stats.json") } else { await source.cached("stats.json") }
+        let analysisData: Data? = if network { try? await source.fetch("analysis.json") } else { await source.cached("analysis.json") }
+        let stats = statsData.flatMap { try? MergersJSON.decode(Stats.self, from: $0) }
+        let analysis = analysisData.flatMap { try? MergersJSON.decode(Analysis.self, from: $0) }
+        let window = analysis?.currentStatus?.windows.first(where: { $0.days == 30 }) ?? analysis?.currentStatus?.windows.first
+        let followedCount = SharedContainer.trackingState().tracked.count
+        return StatsEntry(
+            date: .now,
+            activeCount: stats.map { $0.byStatus[Status.underAssessment] ?? 0 },
+            totalMergers: stats?.totalMergers,
+            totalWaivers: stats?.totalWaivers,
+            phase1Median: window?.notifications.median,
+            followedCount: followedCount
+        )
+    }
+}
+
+struct StatsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "stats", provider: StatsProvider()) { entry in
+            StatsWidgetView(entry: entry)
+                .containerBackground(for: .widget) { Color.brandContainer }
+        }
+        .configurationDisplayName("Register status")
+        .description("How many mergers are under assessment and recent Phase 1 decision times.")
+        .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct StatsWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var entry: StatsEntry
+
+    var body: some View {
+        Group {
+            switch family {
+            case .accessoryInline:
+                if let active = entry.activeCount {
+                    Label("\(active) mergers under assessment", systemImage: "hourglass")
+                } else {
+                    Label("mergers.fyi", systemImage: "hourglass")
+                }
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("mergers.fyi", systemImage: "hourglass")
+                        .font(.caption2.weight(.semibold))
+                        .widgetAccentable()
+                    if let active = entry.activeCount {
+                        Text("\(active) under assessment")
+                            .font(.headline)
+                            .lineLimit(1)
+                    } else {
+                        Text("ACCC register").font(.headline)
+                    }
+                    if let median = entry.phase1Median {
+                        Text("Phase 1 median: \(Briefs.businessDays(median))d")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            default:
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("mergers.fyi")
+                        .font(.caption.weight(.semibold))
+                        .opacity(0.75)
+                    Spacer(minLength: 0)
+                    Text(entry.activeCount.map(String.init) ?? "–")
+                        .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                    Text("under assessment")
+                        .font(.caption.weight(.semibold))
+                    if let median = entry.phase1Median {
+                        Text("Phase 1 median \(Briefs.businessDays(median))d")
+                            .font(.caption2)
+                            .opacity(0.75)
+                    } else if let total = entry.totalMergers, let waivers = entry.totalWaivers {
+                        Text("\(total) notified · \(waivers) waivers")
+                            .font(.caption2)
+                            .opacity(0.75)
+                    }
+                }
+                .foregroundStyle(Color.onBrandContainer)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .widgetURL(SiteLink.dashboard.appURL)
+    }
+}
+
+// MARK: - Control Center, Lock Screen & Action Button controls
+
+struct SearchControlWidget: ControlWidget {
+    static let kind = "fyi.mergers.app.control.search"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenSectionIntent(section: .search)) {
+                Label("Search Mergers", systemImage: "magnifyingglass")
+            }
+        }
+        .displayName("Search Mergers")
+        .description("Jump straight to searching ACCC mergers, parties, and industries.")
+    }
+}
+
+struct DigestControlWidget: ControlWidget {
+    static let kind = "fyi.mergers.app.control.digest"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenSectionIntent(section: .digest)) {
+                Label("Catch Me Up", systemImage: "newspaper")
+            }
+        }
+        .displayName("Catch Me Up")
+        .description("Open this week’s ACCC mergers digest.")
+    }
+}
+
+struct FollowingControlWidget: ControlWidget {
+    static let kind = "fyi.mergers.app.control.following"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenSectionIntent(section: .following)) {
+                Label("Following", systemImage: "bookmark")
+            }
+        }
+        .displayName("Followed Mergers")
+        .description("Check updates on your followed mergers and industries.")
+    }
+}
+

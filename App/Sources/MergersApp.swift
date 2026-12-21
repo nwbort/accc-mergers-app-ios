@@ -1,3 +1,5 @@
+import AppIntents
+import CoreSpotlight
 import MergersKit
 import SwiftUI
 import UserNotifications
@@ -16,6 +18,11 @@ struct MergersApp: App {
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let url = activity.webpageURL { delegate.model.handle(url) }
                 }
+                .onContinueUserActivity(SystemContext.viewMergerActivity) { continueActivity($0) }
+                .onContinueUserActivity(SystemContext.viewIndustryActivity) { continueActivity($0) }
+                .onContinueUserActivity(SystemContext.viewPartyActivity) { continueActivity($0) }
+                .onContinueUserActivity(SystemContext.viewDigestActivity) { continueActivity($0) }
+                .onContinueUserActivity(CSSearchableItemActionType) { continueActivity($0) }
         }
         .onChange(of: phase) { _, now in
             let model = delegate.model
@@ -32,10 +39,24 @@ struct MergersApp: App {
             }
         }
     }
+
+    private func continueActivity(_ activity: NSUserActivity) {
+        if let url = SystemContext.url(from: activity) {
+            delegate.model.handle(url)
+        }
+    }
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let model = AppModel(source: SharedContainer.dataSource(), defaults: SharedContainer.defaults)
+
+    override init() {
+        super.init()
+        let liveModel = model
+        IntentData.liveModel = liveModel
+        IntentNavigation.install { url in liveModel.handle(url) }
+        MergersShortcuts.updateAppShortcutParameters()
+    }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self

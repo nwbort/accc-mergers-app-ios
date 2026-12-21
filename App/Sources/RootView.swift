@@ -49,7 +49,11 @@ struct RootView: View {
         }
         .task {
             await model.refreshNotificationStatus()
-            await model.repo.refreshList()
+            async let listTask: Void = model.repo.refreshList()
+            async let industriesTask: Void = model.repo.refreshIndustries()
+            _ = await (listTask, industriesTask)
+            await model.indexSystemContent()
+            MergersShortcuts.updateAppShortcutParameters()
         }
     }
 }

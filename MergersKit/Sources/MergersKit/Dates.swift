@@ -51,6 +51,12 @@ public struct CivilDate: Sendable, Hashable, Comparable, CustomStringConvertible
 
     /// Monday = 1 … Sunday = 7.
     public var weekday: Int { ((ordinal % 7) + 7 + 3) % 7 + 1 }
+    /// Noon in Sydney time, so a register calendar day stays on the same day across time zones.
+    public var date: Date {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = Dates.sydney
+        return cal.date(from: DateComponents(year: year, month: month, day: day, hour: 12)) ?? Date(timeIntervalSince1970: 0)
+    }
 }
 
 /// Dates as mergers.fyi publishes them. The pipeline stores a register date as
@@ -78,6 +84,11 @@ public enum Dates {
               (1...12).contains(m), (1...31).contains(d)
         else { return nil }
         return CivilDate(year: y, month: m, day: d)
+    }
+
+    /// A register date string as a `Date` (midday Sydney time), for App Intents and Spotlight.
+    public static func date(_ value: String?) -> Date? {
+        day(value)?.date
     }
 
     // en-AU, as the Android app formats them: "June", "July", "Sept".
