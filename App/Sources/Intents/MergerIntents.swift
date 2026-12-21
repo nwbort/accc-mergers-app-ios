@@ -20,22 +20,20 @@ nonisolated enum MergerIntentError: Error, CustomLocalizedStringResourceConverti
 
 // MARK: - System Search Schema (Siri & Apple Intelligence in-app search)
 
-/// Lets Siri, Spotlight ("Show more results in mergers.fyi") and Apple Intelligence
+/// Lets Siri, Spotlight ("Show more results in mergers.fyi") and Shortcuts
 /// search directly inside mergers.fyi.
-@AppIntent(schema: .system.search)
-nonisolated struct SearchMergersIntent: ShowInAppSearchResultsIntent {
-    static let title: LocalizedStringResource = "Search Mergers"
-    static let description = IntentDescription(
+struct SearchMergersIntent: ShowInAppSearchResultsIntent {
+    nonisolated static let title: LocalizedStringResource = "Search Mergers"
+    nonisolated static let description = IntentDescription(
         "Searches mergers, parties, industries, and ACCC merger numbers in mergers.fyi.",
         categoryName: "Search"
     )
-    static var searchScopes: [StringSearchScope] { [.general] }
+    nonisolated static var searchScopes: [StringSearchScope] { [.general] }
 
+    @Parameter(title: "Search term")
     var criteria: StringSearchCriteria
 
-    init() {
-        self.criteria = StringSearchCriteria(term: "")
-    }
+    nonisolated init() {}
 
     @MainActor
     func perform() async throws -> some IntentResult {
