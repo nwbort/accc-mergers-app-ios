@@ -513,41 +513,59 @@ struct MergerEntityQuery: EntityStringQuery, EntityPropertyQuery {
         return out
     }
 
-    @MainActor
-    func entities(
+    nonisolated func entities(
         matching comparators: [MergerPredicate],
         mode: ComparatorMode,
         sortedBy: [EntityQuerySort<MergerEntity>],
         limit: Int?
     ) async throws -> [MergerEntity] {
+        let sortSpec: (key: Int, ascending: Bool)? = sortedBy.first.flatMap { sort in
+            let asc = sort.order == .ascending
+            switch sort.by {
+            case \MergerEntity.$name: return (0, asc)
+            case \MergerEntity.$notifiedDate: return (1, asc)
+            case \MergerEntity.$determinationDueDate: return (2, asc)
+            case \MergerEntity.$determinationDate: return (3, asc)
+            default: return nil
+            }
+        }
+        return await Self.queryMergers(comparators: comparators, matchAll: mode == .and, sort: sortSpec, limit: limit)
+    }
+
+    @MainActor
+    private static func queryMergers(
+        comparators: [MergerPredicate],
+        matchAll: Bool,
+        sort: (key: Int, ascending: Bool)?,
+        limit: Int?
+    ) async -> [MergerEntity] {
         let context = await IntentData.loadList()
         var entities = context.mergers.sorted(by: .updated).map {
             MergerEntity(summary: $0, following: context.followed.contains($0.mergerId))
         }
         if !comparators.isEmpty {
             entities = entities.filter { entity in
-                switch mode {
-                case .and: comparators.allSatisfy { $0.matches(entity.snapshot) }
-                case .or: comparators.contains { $0.matches(entity.snapshot) }
-                }
+                matchAll
+                    ? comparators.allSatisfy { $0.matches(entity.snapshot) }
+                    : comparators.contains { $0.matches(entity.snapshot) }
             }
         }
-        if let sort = sortedBy.first {
-            let asc = sort.order == .ascending
+        if let sort {
+            let asc = sort.ascending
             entities.sort { a, b in
-                switch sort.by {
-                case \MergerEntity.$name:
+                switch sort.key {
+                case 0:
                     let cmp = a.snapshot.name.localizedCaseInsensitiveCompare(b.snapshot.name)
                     return asc ? cmp == .orderedAscending : cmp == .orderedDescending
-                case \MergerEntity.$notifiedDate:
+                case 1:
                     let da = a.snapshot.notifiedDate ?? .distantPast
                     let db = b.snapshot.notifiedDate ?? .distantPast
                     return asc ? da < db : da > db
-                case \MergerEntity.$determinationDueDate:
+                case 2:
                     let da = a.snapshot.determinationDueDate ?? (asc ? .distantFuture : .distantPast)
                     let db = b.snapshot.determinationDueDate ?? (asc ? .distantFuture : .distantPast)
                     return asc ? da < db : da > db
-                case \MergerEntity.$determinationDate:
+                case 3:
                     let da = a.snapshot.determinationDate ?? .distantPast
                     let db = b.snapshot.determinationDate ?? .distantPast
                     return asc ? da < db : da > db
@@ -742,32 +760,48 @@ struct IndustryEntityQuery: EntityStringQuery, EntityPropertyQuery {
         return out
     }
 
-    @MainActor
-    func entities(
+    nonisolated func entities(
         matching comparators: [IndustryPredicate],
         mode: ComparatorMode,
         sortedBy: [EntityQuerySort<IndustryEntity>],
         limit: Int?
     ) async throws -> [IndustryEntity] {
+        let sortSpec: (key: Int, ascending: Bool)? = sortedBy.first.flatMap { sort in
+            let asc = sort.order == .ascending
+            switch sort.by {
+            case \IndustryEntity.$mergerCount: return (0, asc)
+            case \IndustryEntity.$name: return (1, asc)
+            default: return nil
+            }
+        }
+        return await Self.queryIndustries(comparators: comparators, matchAll: mode == .and, sort: sortSpec, limit: limit)
+    }
+
+    @MainActor
+    private static func queryIndustries(
+        comparators: [IndustryPredicate],
+        matchAll: Bool,
+        sort: (key: Int, ascending: Bool)?,
+        limit: Int?
+    ) async -> [IndustryEntity] {
         let context = await IntentData.loadIndustries()
         var entities = context.industries.sorted { $0.mergerCount > $1.mergerCount }.map {
             IndustryEntity(entry: $0, following: context.followedCodes.contains($0.code))
         }
         if !comparators.isEmpty {
             entities = entities.filter { entity in
-                switch mode {
-                case .and: comparators.allSatisfy { $0.matches(entity.snapshot) }
-                case .or: comparators.contains { $0.matches(entity.snapshot) }
-                }
+                matchAll
+                    ? comparators.allSatisfy { $0.matches(entity.snapshot) }
+                    : comparators.contains { $0.matches(entity.snapshot) }
             }
         }
-        if let sort = sortedBy.first {
-            let asc = sort.order == .ascending
+        if let sort {
+            let asc = sort.ascending
             entities.sort { a, b in
-                switch sort.by {
-                case \IndustryEntity.$mergerCount:
+                switch sort.key {
+                case 0:
                     return asc ? a.snapshot.mergerCount < b.snapshot.mergerCount : a.snapshot.mergerCount > b.snapshot.mergerCount
-                case \IndustryEntity.$name:
+                case 1:
                     let cmp = a.snapshot.name.localizedCaseInsensitiveCompare(b.snapshot.name)
                     return asc ? cmp == .orderedAscending : cmp == .orderedDescending
                 default:

@@ -1,5 +1,5 @@
 import AppIntents
-import CoreSpotlight
+@preconcurrency import CoreSpotlight
 import Foundation
 import MergersKit
 
@@ -101,17 +101,19 @@ final class SpotlightIndexer: NSObject, @unchecked Sendable {
 }
 
 extension SpotlightIndexer: CSSearchableIndexDelegate {
-    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping @Sendable () -> Void) {
+    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+        nonisolated(unsafe) let done = acknowledgementHandler
         Task { @MainActor in
             let mergers = await IntentData.loadList()
             await SpotlightIndexer.shared.indexMergers(mergers.mergers, followed: mergers.followed, force: true)
             let industries = await IntentData.loadIndustries()
             await SpotlightIndexer.shared.indexIndustries(industries.industries, followed: industries.followedCodes, force: true)
-            acknowledgementHandler()
+            done()
         }
     }
 
-    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String], acknowledgementHandler: @escaping @Sendable () -> Void) {
+    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String], acknowledgementHandler: @escaping () -> Void) {
+        nonisolated(unsafe) let done = acknowledgementHandler
         Task { @MainActor in
             let mergers = await IntentData.loadList()
             let wanted = Set(identifiers)
@@ -124,7 +126,7 @@ extension SpotlightIndexer: CSSearchableIndexDelegate {
             if !matchedIndustries.isEmpty {
                 await SpotlightIndexer.shared.indexIndustries(matchedIndustries, followed: industries.followedCodes, force: true)
             }
-            acknowledgementHandler()
+            done()
         }
     }
 }
