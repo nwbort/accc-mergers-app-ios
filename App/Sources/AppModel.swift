@@ -150,6 +150,13 @@ final class AppModel {
         tab = .mergers
     }
 
+    /// The search tab, pre-filled with `query` (for Siri / Apple Intelligence in-app search).
+    func openSearch(query: String) {
+        searchText = query
+        searchPath = []
+        tab = .search
+    }
+
     func openDigest(section: String? = nil) {
         digestSection = section
         if !signupShown { signupShown = SignupPrompt(defaults: defaults).shows() }
@@ -200,6 +207,7 @@ final class AppModel {
                 tracker.untrack(id)
             } else {
                 await tracker.track(id)
+                donateFollowMerger(id)
                 await askForNotifications()
             }
             followChanged()
@@ -217,10 +225,38 @@ final class AppModel {
                 tracker.untrackIndustry(code)
             } else {
                 await tracker.trackIndustry(code, name: name)
+                let count = repo.industries.value?.industries.first(where: { $0.code == code })?.mergerCount ?? 0
+                SystemContext.donateFollowIndustry(code: code, name: name, mergerCount: count)
                 await askForNotifications()
             }
             followChanged()
         }
+    }
+
+    /// Called by `FollowMergerIntent` / `FollowMergerByNumberIntent` so follow state stays
+    /// synced with the live UI without re-donating an intent Siri just ran.
+    func followFromIntent(_ id: String) async {
+        guard !store.state.isTracked(id) else { return }
+        await tracker.track(id)
+        followChanged()
+    }
+
+    func unfollowFromIntent(_ id: String) {
+        guard store.state.isTracked(id) else { return }
+        tracker.untrack(id)
+        followChanged()
+    }
+
+    func followIndustryFromIntent(_ code: String, name: String) async {
+        guard !store.state.isIndustryTracked(code) else { return }
+        await tracker.trackIndustry(code, name: name)
+        followChanged()
+    }
+
+    func unfollowIndustryFromIntent(_ code: String) {
+        guard store.state.isIndustryTracked(code) else { return }
+        tracker.untrackIndustry(code)
+        followChanged()
     }
 
     func setAutoTrackPhase2(_ on: Bool) {
@@ -236,12 +272,34 @@ final class AppModel {
     }
 
     /// What follows from a change to what's followed: push topics, the
-    /// schedule, the widgets.
+    /// schedule, the widgets, Spotlight priorities, and App Shortcuts parameters.
     private func followChanged() {
         Push.shared.syncTopics(store.state)
         BackgroundCheck.schedule(state: store.state)
         WidgetCenter.shared.reloadAllTimelines()
+        MergersShortcuts.updateAppShortcutParameters()
         updateBadge()
+        Task { await indexSystemContent() }
+    }
+
+    /// Keeps Spotlight's semantic index in step with the latest merger and industry lists.
+    func indexSystemContent() async {
+        if let mergers = repo.list.value, !mergers.isEmpty {
+            await SpotlightIndexer.shared.indexMergers(mergers, followed: store.state.trackedSet)
+        }
+        if let entries = repo.industries.value?.industries, !entries.isEmpty {
+            await SpotlightIndexer.shared.indexIndustries(entries, followed: store.state.industryCodes)
+        }
+    }
+
+    private func donateFollowMerger(_ id: String) {
+        if let summary = repo.list.value?.first(where: { $0.mergerId == id }) {
+            SystemContext.donateFollowMerger(MergerEntity(summary: summary, following: true))
+        } else if let detail = repo.details[id]?.value {
+            SystemContext.donateFollowMerger(MergerEntity(detail: detail, following: true))
+        } else {
+            SystemContext.donateFollowMerger(MergerEntity(unlistedId: id, following: true))
+        }
     }
 
     /// The check's result as the Following tab shows it.
@@ -325,6 +383,8 @@ final class AppModel {
         _ = notifier.postNewFilings(r.newFilings.filter { !told.contains($0.mergerId) }, allowed: notificationStatus)
         updateBadge()
         WidgetCenter.shared.reloadAllTimelines()
+        MergersShortcuts.updateAppShortcutParameters()
+        await indexSystemContent()
         return r.failed.isEmpty
     }
 

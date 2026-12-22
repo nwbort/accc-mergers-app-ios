@@ -45,6 +45,17 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: mergers.fyi
+        CFBundleSpokenName: mergers dot f y i
+        INAlternativeAppNames:
+          - INAlternativeAppName: Mergers
+          - INAlternativeAppName: ACCC Mergers
+            INAlternativeAppNamePronunciationHint: A C C C Mergers
+          - INAlternativeAppName: Merger Tracker
+        NSUserActivityTypes:
+          - fyi.mergers.app.viewMerger
+          - fyi.mergers.app.viewIndustry
+          - fyi.mergers.app.viewParty
+          - fyi.mergers.app.viewDigest
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.news

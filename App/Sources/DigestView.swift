@@ -29,7 +29,13 @@ struct DigestView: View {
             }
         }
         .refreshable { await model.repo.refreshDigest() }
-        .task { await model.repo.refreshDigest() }
+        .userActivity(SystemContext.viewDigestActivity) { activity in
+            SystemContext.configureDigest(activity, digest: model.repo.digest.value)
+        }
+        .task {
+            await model.repo.refreshDigest()
+            SystemContext.donateWeeklyDigest()
+        }
     }
 
     private func scroll(_ proxy: ScrollViewProxy) {

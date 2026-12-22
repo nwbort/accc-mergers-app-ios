@@ -50,6 +50,9 @@ struct RootView: View {
         .task {
             await model.refreshNotificationStatus()
             await model.repo.refreshList()
+            await model.repo.refreshIndustries()
+            await model.indexSystemContent()
+            MergersShortcuts.updateAppShortcutParameters()
         }
     }
 }

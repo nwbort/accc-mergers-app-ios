@@ -188,6 +188,14 @@ private struct MergerPage: View {
         }
         .listStyle(.insetGrouped)
         .refreshable { await model.repo.refreshDetail(m.mergerId) }
+        .userActivity(SystemContext.viewMergerActivity, element: m) { merger, activity in
+            SystemContext.configure(activity, merger: merger, following: model.isFollowing(merger.mergerId))
+        }
+        .task(id: m.mergerId) {
+            let following = model.isFollowing(m.mergerId)
+            await SpotlightIndexer.shared.indexMerger(m, following: following)
+            SystemContext.donateOpenMerger(m, following: following)
+        }
         .sheet(isPresented: Binding(get: { allReasons != nil }, set: { if !$0 { allReasons = nil } })) {
             NavigationStack {
                 ScrollView {

@@ -197,7 +197,15 @@ struct IndustryView: View {
         }
         .refreshable { await model.repo.refreshDivision(code) }
         .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search these mergers")
-        .task { await model.repo.refreshDivision(code) }
+        .userActivity(SystemContext.viewIndustryActivity, element: loaded.value?.node(code)) { node, activity in
+            SystemContext.configure(activity, industry: node, following: model.state.isIndustryTracked(node.code))
+        }
+        .task(id: code) {
+            await model.repo.refreshDivision(code)
+            if let node = model.repo.division(code).value?.node(code) {
+                SystemContext.donateOpenIndustry(node, following: model.state.isIndustryTracked(node.code))
+            }
+        }
     }
 
     /// "Retail Trade › Food Retailing › …", each step a link to its own page.
@@ -306,6 +314,9 @@ struct PartyView: View {
         }
         .refreshable { await model.repo.refreshParty(id) }
         .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Search these mergers")
+        .userActivity(SystemContext.viewPartyActivity, element: loaded.value?.parties[id]) { party, activity in
+            SystemContext.configure(activity, party: party)
+        }
         .task { await model.repo.refreshParty(id) }
     }
 
