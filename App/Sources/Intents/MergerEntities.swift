@@ -407,50 +407,48 @@ struct MergerEntityQuery: EntityStringQuery, EntityPropertyQuery {
         )
     }
 
-    nonisolated static var properties: EntityQueryProperties<MergerEntity, MergerPredicate> {
-        QueryProperties {
-            Property(\MergerEntity.$name) {
-                EqualToComparator { .nameEquals($0) }
-                ContainsComparator { .nameContains($0) }
-            }
-            Property(\MergerEntity.$mergerId) {
-                EqualToComparator { .idEquals($0) }
-                ContainsComparator { .idContains($0) }
-            }
-            Property(\MergerEntity.$status) {
-                EqualToComparator { .statusEquals($0) }
-                ContainsComparator { .statusContains($0) }
-            }
-            Property(\MergerEntity.$isWaiver) {
-                EqualToComparator { .isWaiver($0) }
-            }
-            Property(\MergerEntity.$reachedPhase2) {
-                EqualToComparator { .reachedPhase2($0) }
-            }
-            Property(\MergerEntity.$underAppeal) {
-                EqualToComparator { .underAppeal($0) }
-            }
-            Property(\MergerEntity.$isFollowing) {
-                EqualToComparator { .isFollowing($0) }
-            }
-            Property(\MergerEntity.$notifiedDate) {
-                LessThanComparator { .notifiedBefore($0) }
-                GreaterThanComparator { .notifiedAfter($0) }
-            }
-            Property(\MergerEntity.$determinationDueDate) {
-                LessThanComparator { .dueBefore($0) }
-                GreaterThanComparator { .dueAfter($0) }
-            }
+    typealias ComparatorMappingType = MergerPredicate
+
+    nonisolated(unsafe) static let properties = QueryProperties {
+        Property(\MergerEntity.$name) {
+            EqualToComparator { .nameEquals($0) }
+            ContainsComparator { .nameContains($0) }
+        }
+        Property(\MergerEntity.$mergerId) {
+            EqualToComparator { .idEquals($0) }
+            ContainsComparator { .idContains($0) }
+        }
+        Property(\MergerEntity.$status) {
+            EqualToComparator { .statusEquals($0) }
+            ContainsComparator { .statusContains($0) }
+        }
+        Property(\MergerEntity.$isWaiver) {
+            EqualToComparator { .isWaiver($0) }
+        }
+        Property(\MergerEntity.$reachedPhase2) {
+            EqualToComparator { .reachedPhase2($0) }
+        }
+        Property(\MergerEntity.$underAppeal) {
+            EqualToComparator { .underAppeal($0) }
+        }
+        Property(\MergerEntity.$isFollowing) {
+            EqualToComparator { .isFollowing($0) }
+        }
+        Property(\MergerEntity.$notifiedDate) {
+            LessThanComparator { .notifiedBefore($0) }
+            GreaterThanComparator { .notifiedAfter($0) }
+        }
+        Property(\MergerEntity.$determinationDueDate) {
+            LessThanComparator { .dueBefore($0) }
+            GreaterThanComparator { .dueAfter($0) }
         }
     }
 
-    nonisolated static var sortingOptions: SortingOptions {
-        SortingOptions {
-            SortableBy(\MergerEntity.$name)
-            SortableBy(\MergerEntity.$notifiedDate)
-            SortableBy(\MergerEntity.$determinationDueDate)
-            SortableBy(\MergerEntity.$determinationDate)
-        }
+    nonisolated(unsafe) static let sortingOptions = SortingOptions {
+        SortableBy(\MergerEntity.$name)
+        SortableBy(\MergerEntity.$notifiedDate)
+        SortableBy(\MergerEntity.$determinationDueDate)
+        SortableBy(\MergerEntity.$determinationDate)
     }
 
     nonisolated init() {}
@@ -690,28 +688,26 @@ struct IndustryEntityQuery: EntityStringQuery, EntityPropertyQuery {
         )
     }
 
-    nonisolated static var properties: EntityQueryProperties<IndustryEntity, IndustryPredicate> {
-        QueryProperties {
-            Property(\IndustryEntity.$name) {
-                ContainsComparator { .nameContains($0) }
-            }
-            Property(\IndustryEntity.$code) {
-                EqualToComparator { .codeEquals($0) }
-            }
-            Property(\IndustryEntity.$isFollowing) {
-                EqualToComparator { .isFollowing($0) }
-            }
-            Property(\IndustryEntity.$mergerCount) {
-                GreaterThanOrEqualToComparator { .mergerCountAtLeast($0) }
-            }
+    typealias ComparatorMappingType = IndustryPredicate
+
+    nonisolated(unsafe) static let properties = QueryProperties {
+        Property(\IndustryEntity.$name) {
+            ContainsComparator { .nameContains($0) }
+        }
+        Property(\IndustryEntity.$code) {
+            EqualToComparator { .codeEquals($0) }
+        }
+        Property(\IndustryEntity.$isFollowing) {
+            EqualToComparator { .isFollowing($0) }
+        }
+        Property(\IndustryEntity.$mergerCount) {
+            GreaterThanOrEqualToComparator { .mergerCountAtLeast($0) }
         }
     }
 
-    nonisolated static var sortingOptions: SortingOptions {
-        SortingOptions {
-            SortableBy(\IndustryEntity.$mergerCount)
-            SortableBy(\IndustryEntity.$name)
-        }
+    nonisolated(unsafe) static let sortingOptions = SortingOptions {
+        SortableBy(\IndustryEntity.$mergerCount)
+        SortableBy(\IndustryEntity.$name)
     }
 
     nonisolated init() {}
